@@ -33,20 +33,23 @@ class DB:
         self.conn.close()  # close database connection
 
 
-    def _select(self, select_statement: str, preview: bool = False) -> list:
+    def _select(self, select_statement: str, params: tuple = (), preview: bool = False) -> list:
         """
-        Selects values from database
+        Selects values from database.
 
-        :param select_statement: sql select statement string
-        :param preview: print preview of data returned
-        :return values from database
+        :param select_statement: SQL select statement
+        :param params: Optional SQL query parameters
+        :param preview: Print preview of returned data
+        :return: Values returned from database
         """
         cur = self.conn.cursor()
-        cur.execute(select_statement)
+        cur.execute(select_statement, params)
         res = cur.fetchall()
+
         if preview:
             for i in range(min(5, len(res))):
                 print(res[i])
+
         cur.close()
         return res
     
@@ -166,28 +169,68 @@ class RVHR_DB(DB):
         res = self._select(select_statement)
         return [row[0] for row in res]
 
-    def get_features(self, img_id: int) -> list[Detection]:
+    def get_features(self, img_id: int, selected_feature_types: list[str] = None) -> list[Detection]:
         """
-        Get list of all detections for a given image id
-        :param img_id: image id
-        :return: list of Detection objects
+        Get list of detections for a given image id.
+
+        :param img_id: Image ID
+        :param selected_feature_types: Optional list of feature type names.
+                                    If None, all feature types are included.
+        :return: List of Detection objects
         """
-        select_statement = f"""
-            SELECT ftrType, x1, y1, x2, y2
-            FROM Feature
-            WHERE imageid={img_id}
-            AND status=1
+
+        params = [img_id]
+
+        select_statement = """
+            SELECT f.ftrType, f.x1, f.y1, f.x2, f.y2
+            FROM Feature f
+            WHERE f.imageid = ?
+            AND f.status = 1
         """
-        res = self._select(select_statement)
+
+        if selected_feature_types is not None:
+
+            if not selected_feature_types:
+                return []
+
+            # Get IDs of selected feature types
+            placeholders = ",".join("?" for _ in selected_feature_types)
+
+            type_statement = f"""
+                SELECT id
+                FROM FeatureType
+                WHERE name IN ({placeholders})
+            """
+
+            res = self._select(type_statement, tuple(selected_feature_types))
+            selected_ids = [row[0] for row in res]
+
+            if not selected_ids:
+                return []
+
+            # Filter by selected feature type IDs
+            placeholders = ",".join("?" for _ in selected_ids)
+
+            select_statement += f"""
+                AND f.ftrType IN ({placeholders})
+            """
+
+            params.extend(selected_ids)
+
+        res = self._select(select_statement, tuple(params))
 
         annotations = []
+
         for row in res:
             label, x_min, y_min, x_max, y_max = row
+
             annotation = Detection(
-                label = label,
-                bbox = [x_min, y_min, x_max, y_max]
+                label=label,
+                bbox=[x_min, y_min, x_max, y_max]
             )
+
             annotations.append(annotation)
+
         return annotations
             
     
@@ -321,30 +364,55 @@ class RVHR_DB(DB):
 
     def combine_feature_type(self, ftr_type_src: str, ftr_type_dst: str):
         """
-        Convert a Feature Type to an Existing Feature Type
+        Convert a Feature Type to another Feature Type.
+
+        Behaviour:
+        - If the source feature type does not exist, no conversion is performed.
+        - If the destination feature type does not exist, it is created.
+        - If both exist, all Features using the source type are reassigned
+        to the destination type.
 
         param ftr_type_src: Source Feature Type Name to Convert
         param ftr_type_dst: Destination Feature Type Name to Convert To
         """
 
-        # Get Feature Type Ids
-        select_statement = f"""
-            SELECT id
+        # Get current Feature Types
+        select_statement = """
+            SELECT id, name
             FROM FeatureType
-            WHERE name == "{ftr_type_src}"
         """
-        src_id = self._select(select_statement)[0][0]
-        select_statement = f"""
-            SELECT id
-            FROM FeatureType
-            WHERE name == "{ftr_type_dst}"
-        """
-        dst_id = self._select(select_statement)[0][0]
+        res = self._select(select_statement)
+        current_name_to_id = {name: fid for fid, name in res}
 
-        update_statement = f"""
+        # If source doesn't exist, nothing to convert
+        if ftr_type_src not in current_name_to_id:
+            return
+
+        src_id = current_name_to_id[ftr_type_src]
+
+        # Create destination if it doesn't exist
+        if ftr_type_dst not in current_name_to_id:
+            insert_statement = """
+                INSERT INTO FeatureType (name)
+                VALUES (?)
+            """
+            self._insert(insert_statement, (ftr_type_dst,))
+
+            # Retrieve newly created destination ID
+            select_statement = """
+                SELECT id
+                FROM FeatureType
+                WHERE name = ?
+            """
+            dst_id = self._select(select_statement, (ftr_type_dst,))[0][0]
+        else:
+            dst_id = current_name_to_id[ftr_type_dst]
+
+        # Convert source Features to destination Feature Type
+        update_statement = """
             UPDATE Feature
-            SET ftrType = {dst_id}
-            WHERE ftrType = {src_id}
+            SET ftrType = ?
+            WHERE ftrType = ?
         """
-        self._update(update_statement)
+        self._update(update_statement, (dst_id, src_id))
 
