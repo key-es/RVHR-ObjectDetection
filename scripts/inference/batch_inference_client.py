@@ -13,11 +13,11 @@ PORT = 65432  # Match with server
 data = {
     "Command":"ANALYSE",
     "Image Paths":[
-        "C:\\Workspace\\Rail Tech\\RV-HR\\Data\\CPH 032026\\260303-025143_M3_T2_LeftRail\\M3_T2_021-00009_20260303_00007_200,670km.jpg",
-        "C:\\Workspace\\Rail Tech\\RV-HR\\Data\\CPH 032026\\260303-025143_M3_T2_LeftRail\\M3_T2_021-00009_20260303_00014_200,684km.jpg"
+        "C:\\Workspace\\Rail Tech\\RV-HR\\08 - Sample Data\\Data\\CPH 032026\\260303-025143_M3_T2_LeftRail\\M3_T2_021-00009_20260303_00007_200,670km.jpg",
+        "C:\\Workspace\\Rail Tech\\RV-HR\\08 - Sample Data\\Data\\CPH 032026\\260303-025143_M3_T2_LeftRail\\M3_T2_021-00009_20260303_00014_200,684km.jpg"
         ],
-        "Database Path":"C:\\Workspace\\Rail Tech\\RV-HR\\Data\\CPH 032026\\260303-025143_M3_T2.db",
-        "Model Path":"C:\\Workspace\\Rail Tech\\RV-HR\\Code\\RVHR 1.0.10\\Analysis\\best.pt"
+        "Database Path":"C:\\Workspace\\Rail Tech\\RV-HR\\08 - Sample Data\\Data\\CPH 032026\\260303-025143_M3_T2.db",
+        "Model Path":"C:\\Workspace\\Rail Tech\\RV-HR\\02 - Code\\RVHR-ObjectDetection\\runs\\detect\\4. Retrained with London Underground Run 12.2026\\train3\\weights\\best.pt"
         }
 
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
