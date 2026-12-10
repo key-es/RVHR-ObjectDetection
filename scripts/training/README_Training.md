@@ -8,6 +8,8 @@ Incoming data should be in the form of an RVHR run folder. It should contain:
 3. .rvhr file containing the meta data for the run
 4. .db file containing the labelled features for the run
 
+Existing Training Runs are stored in RVHR Training Runs {See Rail Data Hardrive}
+
 ## Workflow
 The workflow should be as follows:
 
